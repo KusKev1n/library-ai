@@ -241,6 +241,12 @@
       <button id="rBackBtn" class="r-icon-btn" type="button" aria-label="Назад">←</button>
       <div id="rBookTitle" class="r-book-title"></div>
       <div class="r-head-actions">
+        <button id="rCopyBtn" class="r-icon-btn r-svg-btn" type="button" title="Скопировать текст главы" aria-label="Скопировать текст главы">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+        <button id="rPasteBtn" class="r-icon-btn r-svg-btn" type="button" title="Вставить перевод главы" aria-label="Вставить перевод главы">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+        </button>
         <button id="rTocBtn" class="r-icon-btn" type="button" aria-label="Оглавление">☰</button>
         <button id="rSettingsBtn" class="r-icon-btn" type="button" aria-label="Вид">Aa</button>
       </div>
@@ -318,6 +324,18 @@
           <button id="rUploadFontBtn" class="ghost-btn sm" type="button">Загрузить</button>
           <input id="rUploadFontInput" type="file" accept=".ttf,.otf,.woff,.woff2" class="hidden">
         </div>
+      </div>
+    </div>
+    <!-- Шторка ручной вставки перевода (fallback) -->
+    <div id="rPasteSheet" class="r-sheet hidden">
+      <div class="r-sheet-head">
+        <strong>Вставить перевод главы</strong>
+        <button id="rClosePasteBtn" class="r-icon-btn" type="button">×</button>
+      </div>
+      <div class="r-sheet-body">
+        <div id="rPasteHint" class="mob-hint" style="margin:0;">Вставьте переведённый текст и нажмите «Сохранить перевод»:</div>
+        <textarea id="rPasteTextarea" class="r-paste-textarea" rows="8" placeholder="Вставьте перевод сюда..."></textarea>
+        <button id="rSavePasteBtn" class="white-pill-btn full" type="button">Сохранить перевод</button>
       </div>
     </div>
   </div>

@@ -160,6 +160,17 @@ html, body {
   border-color: var(--reader-accent);
 }
 
+.icon-btn.icon-only-btn {
+  padding: 6px 8px;
+  justify-content: center;
+  align-self: stretch;
+}
+
+.icon-btn.copied {
+  border-color: #82b366;
+  color: #82b366;
+}
+
 /* Контейнер чтения */
 .reader-main {
   max-width: var(--content-width);
@@ -744,4 +755,70 @@ html, body {
   border-radius: 10px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
   object-fit: contain;
+}
+
+/* Модальное окно ручной вставки перевода (fallback) */
+.paste-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+
+.paste-modal-card {
+  width: 600px;
+  max-width: 100%;
+  background: #2b2d30;
+  color: #e6e7ea;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.paste-modal-body {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.paste-textarea {
+  width: 100%;
+  min-height: 240px;
+  max-height: 55vh;
+  resize: vertical;
+  background: #1e1f22;
+  color: #e6e7ea;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.paste-textarea:focus {
+  outline: none;
+  border-color: var(--reader-accent);
+}
+
+.paste-modal-footer {
+  padding: 12px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.paste-save-btn {
+  border-color: #82b366;
+  background: rgba(130, 179, 102, 0.22);
+  color: #d8f3c8;
 }

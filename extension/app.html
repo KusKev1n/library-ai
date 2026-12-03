@@ -239,6 +239,8 @@
               <span id="previewCharCount" class="preview-chars"></span>
             </div>
             <div class="preview-actions">
+              <button id="copyChapterAppBtn" class="btn btn-sm" type="button" disabled title="Скопировать оригинал главы">Копировать</button>
+              <button id="pasteChapterAppBtn" class="btn btn-sm" type="button" disabled title="Вставить перевод из буфера и сохранить">Вставить перевод</button>
               <button id="toggleSkipChapterBtn" class="btn btn-sm" type="button" disabled>Исключить из перевода</button>
               <button id="retranslateChapterBtn" class="btn btn-sm" type="button" disabled>Перевести эту главу заново</button>
             </div>
@@ -284,6 +286,27 @@
       <div class="modal-footer">
         <span class="hint">Переводы можно хранить в любой локальной папке.</span>
         <button id="deleteAllHistoryBtn" class="btn btn-danger btn-sm" type="button">Удалить все переводы</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: РУЧНАЯ ВСТАВКА ПЕРЕВОДА (FALLBACK) -->
+  <div id="pasteModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="width:600px;">
+      <div class="modal-header">
+        <strong>Вставить перевод главы</strong>
+        <button id="closePasteModalBtn" class="btn btn-sm" type="button">Закрыть</button>
+      </div>
+      <div class="modal-body">
+        <div id="pasteModalHint" class="hint" style="margin:0;">Вставьте переведённый текст (Ctrl+V) и нажмите «Сохранить перевод»:</div>
+        <textarea id="pasteTextarea" rows="12" placeholder="Вставьте перевод сюда..." style="width:100%;resize:vertical;"></textarea>
+      </div>
+      <div class="modal-footer">
+        <span class="hint">Ctrl+Enter — сохранить</span>
+        <div class="controls-group">
+          <button id="cancelPasteBtn" class="btn btn-sm" type="button">Отмена</button>
+          <button id="savePasteBtn" class="btn btn-primary btn-sm" type="button">Сохранить перевод</button>
+        </div>
       </div>
     </div>
   </div>

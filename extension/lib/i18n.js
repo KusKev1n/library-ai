@@ -174,6 +174,16 @@ const RU_TO_EN = {
 
   // Читалка (ПК + PWA)
   '☰ Главы': '☰ Chapters',
+  'Скопировать текст главы': 'Copy chapter text',
+  'Вставить перевод главы': 'Paste chapter translation',
+  'Вставить перевод': 'Paste Translation',
+  'Копировать': 'Copy',
+  'Скопировано': 'Copied',
+  'Скопировано ✓': 'Copied ✓',
+  'Сохранено ✓': 'Saved ✓',
+  'Сохранить перевод': 'Save Translation',
+  'Перевод сохранён': 'Translation saved',
+  'Отмена': 'Cancel',
   '← Пред.': '← Prev',
   'След. →': 'Next →',
   'Aa Вид': 'Aa Style',

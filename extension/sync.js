@@ -170,7 +170,12 @@ async function startHostSession(forceNewCode = false) {
     },
     onPeerConnected: async (framed) => {
       log('Телефон подключён по Wi-Fi (WebRTC) ✓', 'ok');
-      await sendSelectedBooksToPhone(framed);
+      try {
+        await sendSelectedBooksToPhone(framed);
+      } catch (err) {
+        setStatus('Ошибка передачи');
+        log(`Ошибка отправки: ${err.message}`, 'err');
+      }
     },
     onMessage: async (msg) => {
       if (msg.type === 'PHONE_HELLO') {

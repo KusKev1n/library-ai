@@ -26,6 +26,12 @@
       <div id="bookHeading" class="book-heading">Загрузка книги...</div>
     </div>
     <div class="reader-header-right">
+      <button id="copyChapterBtn" class="icon-btn icon-only-btn" type="button" title="Скопировать текст главы" aria-label="Скопировать текст главы">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      </button>
+      <button id="pasteChapterBtn" class="icon-btn icon-only-btn" type="button" title="Вставить перевод главы" aria-label="Вставить перевод главы">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+      </button>
       <button id="prevTopBtn" class="icon-btn" type="button">← Пред.</button>
       <button id="nextTopBtn" class="icon-btn" type="button">След. →</button>
       <button id="settingsBtn" class="icon-btn" type="button">Aa Вид</button>
@@ -274,6 +280,23 @@
       <button id="resetReaderBtn" class="reset-btn" type="button">Сбросить настройки читалки</button>
     </div>
   </aside>
+
+  <div id="pasteModal" class="paste-modal-backdrop hidden">
+    <div class="paste-modal-card">
+      <div class="drawer-head">
+        <span>Вставить перевод главы</span>
+        <button id="closePasteModalBtn" class="settings-close" type="button">×</button>
+      </div>
+      <div class="paste-modal-body">
+        <div id="pasteModalHint" class="panel-label" style="margin:0;">Вставьте переведённый текст (Ctrl+V) и нажмите «Сохранить»:</div>
+        <textarea id="pasteTextarea" class="paste-textarea" placeholder="Вставьте перевод сюда..."></textarea>
+      </div>
+      <div class="paste-modal-footer">
+        <button id="cancelPasteBtn" class="mini-btn" type="button">Отмена</button>
+        <button id="savePasteBtn" class="mini-btn paste-save-btn" type="button">Сохранить перевод</button>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="reader.js"></script>
 </body>

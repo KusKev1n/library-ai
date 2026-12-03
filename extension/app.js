@@ -291,6 +291,11 @@ function updatePreviewControls(ch) {
   const len = (ch.text || '').trim().length;
   $('previewCharCount').textContent = len > 0 ? `${len.toLocaleString('ru-RU')} симв.` : 'пусто';
 
+  const copyBtn = $('copyChapterAppBtn');
+  if (copyBtn) copyBtn.disabled = !currentBook || !(ch.text || ch.translatedText || '').trim();
+  const pasteBtn = $('pasteChapterAppBtn');
+  if (pasteBtn) pasteBtn.disabled = !currentBook || isTranslating;
+
   const skipBtn = $('toggleSkipChapterBtn');
   skipBtn.disabled = !currentBook;
   if (ch.skipped) {
@@ -595,6 +600,7 @@ async function runTranslation(onlyChapterIdx = null) {
 
   $('startBtn').disabled = true;
   $('retranslateChapterBtn').disabled = true;
+  if ($('pasteChapterAppBtn')) $('pasteChapterAppBtn').disabled = true;
   $('pauseBtn').classList.remove('hidden');
   $('pauseBtn').textContent = 'Пауза';
   $('stopBtn').classList.remove('hidden');
@@ -645,6 +651,7 @@ async function runTranslation(onlyChapterIdx = null) {
     abortController = null;
     $('startBtn').disabled = false;
     $('retranslateChapterBtn').disabled = selectedChapterIdx < 0;
+    if ($('pasteChapterAppBtn')) $('pasteChapterAppBtn').disabled = selectedChapterIdx < 0;
     $('pauseBtn').classList.add('hidden');
     $('stopBtn').classList.add('hidden');
     renderChapterList();
@@ -771,6 +778,122 @@ async function init() {
 
   $('toggleSkipChapterBtn').addEventListener('click', () => {
     if (selectedChapterIdx >= 0) toggleChapterSkipped(selectedChapterIdx);
+  });
+
+  // Копирование текста и вставка готового перевода главы
+  let appCopyTimer = null;
+  let appPasteTimer = null;
+
+  $('copyChapterAppBtn')?.addEventListener('click', async () => {
+    if (!currentBook || selectedChapterIdx < 0) return;
+    const ch = currentBook.chapters[selectedChapterIdx];
+    const textToCopy = (ch.text || ch.translatedText || '').trim();
+    if (!textToCopy) return;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      copied = true;
+    } catch (_) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = textToCopy;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch (_) {}
+    }
+    if (copied) {
+      const btn = $('copyChapterAppBtn');
+      btn.textContent = 'Скопировано ✓';
+      btn.classList.add('btn-success');
+      clearTimeout(appCopyTimer);
+      appCopyTimer = setTimeout(() => {
+        btn.textContent = 'Копировать';
+        btn.classList.remove('btn-success');
+      }, 1500);
+      log(`Текст главы ${selectedChapterIdx + 1} скопирован ✓`, 'ok');
+    }
+  });
+
+  const savePastedTranslationInApp = async (rawText) => {
+    const cleaned = (rawText || '').replace(/\r\n/g, '\n').trim();
+    if (!cleaned || !currentBook || selectedChapterIdx < 0) return false;
+    const chIdx = selectedChapterIdx;
+    const ch = currentBook.chapters[chIdx];
+    ch.translatedText = cleaned;
+    ch.status = 'done';
+    ch.skipped = false;
+    await persistCurrentBookProgress(false);
+    chrome.runtime.sendMessage({ type: 'BOOK_UPDATED', bookKey: currentBookKey, chapterIdx: chIdx }).catch(() => {});
+    updatePreviewControls(ch);
+    renderChapterList();
+    log(`Перевод главы ${chIdx + 1} («${ch.title}») вставлен и сохранён ✓`, 'ok');
+
+    const btn = $('pasteChapterAppBtn');
+    if (btn) {
+      btn.textContent = 'Сохранено ✓';
+      btn.classList.add('btn-success');
+      clearTimeout(appPasteTimer);
+      appPasteTimer = setTimeout(() => {
+        btn.textContent = 'Вставить перевод';
+        btn.classList.remove('btn-success');
+      }, 1500);
+    }
+    return true;
+  };
+
+  const openAppPasteModal = (hintText = '') => {
+    const modal = $('pasteModal');
+    const ta = $('pasteTextarea');
+    const hint = $('pasteModalHint');
+    if (!modal || !ta) return;
+    if (hint && hintText) hint.textContent = hintText;
+    ta.value = '';
+    modal.classList.remove('hidden');
+    ta.focus();
+  };
+
+  const closeAppPasteModal = () => $('pasteModal')?.classList.add('hidden');
+
+  $('pasteChapterAppBtn')?.addEventListener('click', async () => {
+    if (!currentBook || selectedChapterIdx < 0 || isTranslating) return;
+    const ch = currentBook.chapters[selectedChapterIdx];
+    let clipText = '';
+    try {
+      clipText = await navigator.clipboard.readText();
+    } catch (_) {
+      openAppPasteModal('Браузер ограничил доступ к буферу — вставьте перевод вручную (Ctrl+V):');
+      return;
+    }
+    const cleaned = (clipText || '').trim();
+    if (!cleaned) {
+      openAppPasteModal('Буфер обмена пуст — вставьте перевод вручную (Ctrl+V):');
+      return;
+    }
+    if (ch.translatedText && !confirm('В этой главе уже есть перевод. Заменить его текстом из буфера обмена?')) {
+      return;
+    }
+    await savePastedTranslationInApp(cleaned);
+  });
+
+  $('closePasteModalBtn')?.addEventListener('click', closeAppPasteModal);
+  $('cancelPasteBtn')?.addEventListener('click', closeAppPasteModal);
+  $('pasteModal')?.addEventListener('click', (e) => { if (e.target === $('pasteModal')) closeAppPasteModal(); });
+  $('savePasteBtn')?.addEventListener('click', async () => {
+    const val = $('pasteTextarea')?.value || '';
+    if (!val.trim() || !currentBook || selectedChapterIdx < 0) return;
+    const ch = currentBook.chapters[selectedChapterIdx];
+    if (ch.translatedText && !confirm('В этой главе уже есть перевод. Заменить его?')) return;
+    if (await savePastedTranslationInApp(val)) closeAppPasteModal();
+  });
+  $('pasteTextarea')?.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      $('savePasteBtn')?.click();
+    }
   });
 
   // История / Память

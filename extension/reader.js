@@ -65,6 +65,13 @@ let autoscrollSpeed = 1.0;
 let lastScrollY = 0;
 let readerAbortController = null;
 let isChapterTranslating = false;
+let copyFeedbackTimer = null;
+let pasteFeedbackTimer = null;
+let currentDisplayedText = '';
+
+const COPY_ICON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const PASTE_ICON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>';
+const CHECK_ICON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
 
 // --- Расчёт контрастности WCAG ---
 function hexToRgb(hex) {
@@ -304,6 +311,9 @@ function renderParagraphs(text, images = null) {
   const chIdx = allChapterIndices[currentPos];
   const chImages = Array.isArray(images) ? images : (bookRecord?.chapterImages?.[chIdx] || []);
   const paragraphs = (text || '').replace(/\r\n/g, '\n').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  currentDisplayedText = paragraphs.join('\n\n');
+  const copyBtn = $('copyChapterBtn');
+  if (copyBtn) copyBtn.disabled = !currentDisplayedText;
 
   if (paragraphs.length === 0 && chImages.length === 0) {
     const pEl = document.createElement('p');
@@ -474,6 +484,7 @@ function closeAllDrawers() {
   $('tocDrawer').classList.add('hidden');
   $('settingsDrawer').classList.add('hidden');
   $('drawerBackdrop').classList.add('hidden');
+  $('pasteModal')?.classList.add('hidden');
 }
 
 function openDrawer(drawerId) {
@@ -574,6 +585,125 @@ async function init() {
   $('prevBottomBtn').addEventListener('click', goPrev);
   $('nextTopBtn').addEventListener('click', goNext);
   $('nextBottomBtn').addEventListener('click', goNext);
+
+  $('copyChapterBtn')?.addEventListener('click', async () => {
+    if (!currentDisplayedText) return;
+    const btn = $('copyChapterBtn');
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(currentDisplayedText);
+      copied = true;
+    } catch (_) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = currentDisplayedText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch (_) {}
+    }
+    if (copied && btn) {
+      btn.classList.add('copied');
+      btn.innerHTML = CHECK_ICON_SVG;
+      btn.title = 'Скопировано';
+      clearTimeout(copyFeedbackTimer);
+      copyFeedbackTimer = setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = COPY_ICON_SVG;
+        btn.title = 'Скопировать текст главы';
+      }, 1500);
+    }
+  });
+
+  const savePastedChapterTranslation = async (rawText) => {
+    const cleaned = (rawText || '').replace(/\r\n/g, '\n').trim();
+    if (!cleaned || !bookRecord || allChapterIndices.length === 0) return false;
+    const chIdx = allChapterIndices[currentPos];
+    bookRecord.chapters[chIdx] = cleaned;
+    await saveBookTranslation(bookRecord.bookKey, {
+      chapters: { [chIdx]: cleaned }
+    });
+    chrome.runtime.sendMessage({
+      type: 'BOOK_UPDATED',
+      bookKey: bookRecord.bookKey,
+      chapterIdx: chIdx
+    }).catch(() => {});
+    renderChapter(currentPos);
+
+    const btn = $('pasteChapterBtn');
+    if (btn) {
+      btn.classList.add('copied');
+      btn.innerHTML = CHECK_ICON_SVG;
+      btn.title = 'Перевод сохранён';
+      clearTimeout(pasteFeedbackTimer);
+      pasteFeedbackTimer = setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = PASTE_ICON_SVG;
+        btn.title = 'Вставить перевод главы';
+      }, 1500);
+    }
+    return true;
+  };
+
+  const openPasteModal = (hintText = '') => {
+    const modal = $('pasteModal');
+    const ta = $('pasteTextarea');
+    const hint = $('pasteModalHint');
+    if (!modal || !ta) return;
+    if (hint && hintText) hint.textContent = hintText;
+    ta.value = '';
+    modal.classList.remove('hidden');
+    ta.focus();
+  };
+
+  const closePasteModal = () => {
+    $('pasteModal')?.classList.add('hidden');
+  };
+
+  $('pasteChapterBtn')?.addEventListener('click', async () => {
+    if (!bookRecord || allChapterIndices.length === 0 || isChapterTranslating) return;
+    const chIdx = allChapterIndices[currentPos];
+    let clipText = '';
+    try {
+      clipText = await navigator.clipboard.readText();
+    } catch (_) {
+      openPasteModal('Браузер ограничил доступ к буферу — вставьте перевод вручную (Ctrl+V):');
+      return;
+    }
+    const cleaned = (clipText || '').trim();
+    if (!cleaned) {
+      openPasteModal('Буфер обмена пуст — вставьте перевод вручную (Ctrl+V):');
+      return;
+    }
+    if (bookRecord.chapters[chIdx] && !confirm('В этой главе уже есть перевод. Заменить его текстом из буфера обмена?')) {
+      return;
+    }
+    await savePastedChapterTranslation(cleaned);
+  });
+
+  $('closePasteModalBtn')?.addEventListener('click', closePasteModal);
+  $('cancelPasteBtn')?.addEventListener('click', closePasteModal);
+  $('pasteModal')?.addEventListener('click', (e) => {
+    if (e.target === $('pasteModal')) closePasteModal();
+  });
+  $('savePasteBtn')?.addEventListener('click', async () => {
+    const val = $('pasteTextarea')?.value || '';
+    if (!val.trim()) return;
+    const chIdx = allChapterIndices[currentPos];
+    if (bookRecord?.chapters?.[chIdx] && !confirm('В этой главе уже есть перевод. Заменить его?')) {
+      return;
+    }
+    if (await savePastedChapterTranslation(val)) closePasteModal();
+  });
+  $('pasteTextarea')?.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      $('savePasteBtn')?.click();
+    }
+  });
 
   $('translateHereBtn').addEventListener('click', translateCurrentChapterInReader);
   $('stopTranslateHereBtn').addEventListener('click', async () => {

@@ -564,6 +564,33 @@ html, body {
   font-weight: 700;
   cursor: pointer;
 }
+.r-icon-btn.r-svg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 8px;
+}
+.r-icon-btn.copied {
+  border-color: #82b366;
+  color: #82b366;
+}
+.r-paste-textarea {
+  width: 100%;
+  min-height: 170px;
+  resize: vertical;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.r-paste-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
 
 .r-scroll-area {
   flex: 1;

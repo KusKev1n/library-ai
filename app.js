@@ -463,10 +463,19 @@ async function handleEpubFiles(fileList) {
 }
 
 // --- ПОЛНОЭКРАННАЯ ЧИТАЛКА ---
+let readerDisplayedText = '';
+let rCopyTimer = null;
+let rPasteTimer = null;
+
+const R_COPY_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const R_PASTE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>';
+const R_CHECK_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+
 function closeReaderSheets() {
   $('rSheetBackdrop').classList.add('hidden');
   $('rTocSheet').classList.add('hidden');
   $('rAppearanceSheet').classList.add('hidden');
+  $('rPasteSheet')?.classList.add('hidden');
 }
 
 function renderReaderContent(text, chIdx) {
@@ -474,6 +483,9 @@ function renderReaderContent(text, chIdx) {
   el.innerHTML = '';
   const imgs = readerBook?.chapterImages?.[chIdx] || [];
   const paras = (text || '').replace(/\r\n/g, '\n').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  readerDisplayedText = paras.join('\n\n');
+  const copyBtn = $('rCopyBtn');
+  if (copyBtn) copyBtn.disabled = !readerDisplayedText;
 
   const appendImg = (im) => {
     const f = document.createElement('figure');
@@ -808,16 +820,23 @@ function runSyncWithCode(code, { silent = false } = {}) {
     onConnected: async (framed) => {
       connected = true;
       clearTimeout(silentTimer);
-      await framed.sendJson({ type: 'PHONE_HELLO', deviceId: getPhoneDeviceId(), deviceName: getPhoneDeviceName() });
-      savePairedPc(clean);
-      await framed.sendJson({ type: 'PHONE_POSITIONS', positions: getAllLocalPositions() });
-      for (const b of allBooks) {
-        if (b.translatedCount > 0) {
-          const full = await getBook(b.bookKey);
-          if (full) await framed.sendJson({ type: 'BOOK_DATA', book: full });
+      try {
+        await framed.sendJson({ type: 'PHONE_HELLO', deviceId: getPhoneDeviceId(), deviceName: getPhoneDeviceName() });
+        savePairedPc(clean);
+        await framed.sendJson({ type: 'PHONE_POSITIONS', positions: getAllLocalPositions() });
+        for (const b of allBooks) {
+          if (b.translatedCount > 0) {
+            const full = await getBook(b.bookKey);
+            if (full) await framed.sendJson({ type: 'BOOK_DATA', book: full });
+          }
+        }
+        await framed.sendJson({ type: 'PHONE_SYNC_DONE' });
+      } catch (err) {
+        if (!silent) {
+          $('mobSyncStatus').textContent = `Ошибка передачи: ${err.message}`;
+          showToast(`Ошибка передачи: ${err.message}`, 4000);
         }
       }
-      await framed.sendJson({ type: 'PHONE_SYNC_DONE' });
     },
     onMessage: async (msg) => {
       if (msg.type === 'SYNC_START') {
@@ -1034,7 +1053,108 @@ async function init() {
   });
   $('rCloseTocBtn').addEventListener('click', closeReaderSheets);
   $('rCloseAppearanceBtn').addEventListener('click', closeReaderSheets);
+  $('rClosePasteBtn')?.addEventListener('click', closeReaderSheets);
   $('rSheetBackdrop').addEventListener('click', closeReaderSheets);
+
+  $('rCopyBtn')?.addEventListener('click', async () => {
+    if (!readerDisplayedText) return;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(readerDisplayedText);
+      copied = true;
+    } catch (_) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = readerDisplayedText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch (_) {}
+    }
+    if (copied) {
+      const btn = $('rCopyBtn');
+      btn.classList.add('copied');
+      btn.innerHTML = R_CHECK_SVG;
+      clearTimeout(rCopyTimer);
+      rCopyTimer = setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = R_COPY_SVG;
+      }, 1500);
+      showToast('Текст главы скопирован ✓');
+    }
+  });
+
+  const savePastedInPwa = async (rawText) => {
+    const cleaned = (rawText || '').replace(/\r\n/g, '\n').trim();
+    if (!cleaned || !readerBook || readerIndices.length === 0) return false;
+    const chIdx = readerIndices[readerPos];
+    readerBook.chapters = readerBook.chapters || {};
+    readerBook.chapters[chIdx] = cleaned;
+    readerBook.updatedAt = Date.now();
+    await saveBook(readerBook);
+    allBooks = await listBooks();
+    renderReaderChapter(readerPos);
+    renderLibrary();
+    renderStorageManager();
+
+    const btn = $('rPasteBtn');
+    if (btn) {
+      btn.classList.add('copied');
+      btn.innerHTML = R_CHECK_SVG;
+      clearTimeout(rPasteTimer);
+      rPasteTimer = setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = R_PASTE_SVG;
+      }, 1500);
+    }
+    showToast('Перевод главы сохранён ✓');
+    return true;
+  };
+
+  const openPwaPasteSheet = (hintText = '') => {
+    closeReaderSheets();
+    const hint = $('rPasteHint');
+    const ta = $('rPasteTextarea');
+    if (hint && hintText) hint.textContent = hintText;
+    if (ta) ta.value = '';
+    $('rSheetBackdrop').classList.remove('hidden');
+    $('rPasteSheet')?.classList.remove('hidden');
+    ta?.focus();
+  };
+
+  $('rPasteBtn')?.addEventListener('click', async () => {
+    if (!readerBook || readerIndices.length === 0 || readerAbort) return;
+    const chIdx = readerIndices[readerPos];
+    let clipText = '';
+    try {
+      clipText = await navigator.clipboard.readText();
+    } catch (_) {
+      openPwaPasteSheet('Браузер ограничил доступ к буферу — вставьте перевод вручную:');
+      return;
+    }
+    const cleaned = (clipText || '').trim();
+    if (!cleaned) {
+      openPwaPasteSheet('Буфер обмена пуст — вставьте перевод вручную:');
+      return;
+    }
+    if (readerBook.chapters?.[chIdx] && !confirm('В этой главе уже есть перевод. Заменить его текстом из буфера обмена?')) {
+      return;
+    }
+    await savePastedInPwa(cleaned);
+  });
+
+  $('rSavePasteBtn')?.addEventListener('click', async () => {
+    const val = $('rPasteTextarea')?.value || '';
+    if (!val.trim() || !readerBook || readerIndices.length === 0) return;
+    const chIdx = readerIndices[readerPos];
+    if (readerBook.chapters?.[chIdx] && !confirm('В этой главе уже есть перевод. Заменить его?')) {
+      return;
+    }
+    if (await savePastedInPwa(val)) closeReaderSheets();
+  });
 
   const updatePref = (patch) => {
     const next = { ...getReaderPrefs(), ...patch };
