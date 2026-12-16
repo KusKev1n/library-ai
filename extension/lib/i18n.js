@@ -266,7 +266,9 @@ const RU_TO_EN = {
   'Подключение к серверу сопряжения...': 'Connecting to pairing server...',
   'Инициализация...': 'Initializing...',
   'Синхронизация завершена ✓': 'Sync complete ✓',
-  'ПК не в сети (офлайн-режим)': 'PC offline (offline mode)'
+  'ПК не в сети (офлайн-режим)': 'PC offline (offline mode)',
+  'Телефон найден, устанавливаю соединение (Wi-Fi / TURN)...': 'Phone found, establishing connection (Wi-Fi / TURN)...',
+  'ПК ответил, открываю канал (Wi-Fi / TURN)...': 'PC answered, opening channel (Wi-Fi / TURN)...'
 };
 
 const DYNAMIC_PATTERNS = [

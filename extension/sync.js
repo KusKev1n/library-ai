@@ -11,6 +11,7 @@ const $ = (id) => document.getElementById(id);
 let currentCode = '';
 let pwaUrl = '';
 let hostHandle = null;
+let hostSessionSeq = 0;
 let cachedBooks = [];
 let selectedKeys = new Set();
 
@@ -150,6 +151,7 @@ async function sendSelectedBooksToPhone(framed) {
 }
 
 async function startHostSession(forceNewCode = false) {
+  const seq = ++hostSessionSeq;
   if (hostHandle) {
     hostHandle.close();
     hostHandle = null;
@@ -158,26 +160,38 @@ async function startHostSession(forceNewCode = false) {
     currentCode = generatePairingCode(6);
     await chrome.storage.local.set({ libraryAiPairCode: currentCode });
   }
+  if (seq !== hostSessionSeq) return;
   renderQr();
   setProgress(0);
 
   hostHandle = startSyncHost(currentCode, {
-    onStatus: (s) => setStatus(s),
-    onProgress: (_dir, pct) => setProgress(pct),
+    onStatus: (s) => {
+      if (seq === hostSessionSeq) setStatus(s);
+    },
+    onLog: (msg, type = '') => {
+      if (seq === hostSessionSeq) log(msg, type);
+    },
+    onProgress: (_dir, pct) => {
+      if (seq === hostSessionSeq) setProgress(pct);
+    },
     onError: (err) => {
+      if (seq !== hostSessionSeq) return;
       setStatus('Ошибка соединения');
       log(err.message, 'err');
     },
     onPeerConnected: async (framed) => {
-      log('Телефон подключён по Wi-Fi (WebRTC) ✓', 'ok');
+      if (seq !== hostSessionSeq) return;
+      log('Телефон подключён (WebRTC) ✓', 'ok');
       try {
         await sendSelectedBooksToPhone(framed);
       } catch (err) {
+        if (seq !== hostSessionSeq) return;
         setStatus('Ошибка передачи');
         log(`Ошибка отправки: ${err.message}`, 'err');
       }
     },
     onMessage: async (msg) => {
+      if (seq !== hostSessionSeq) return;
       if (msg.type === 'PHONE_HELLO') {
         const d = await chrome.storage.local.get('libraryAiPairedDevices');
         const list = Array.isArray(d.libraryAiPairedDevices) ? d.libraryAiPairedDevices : [];

@@ -790,32 +790,57 @@ function runSyncWithCode(code, { silent = false } = {}) {
 
   let receivedBooks = 0;
   let totalExpected = 0;
+  let pcAnswered = false;
   let connected = false;
+  let pcSyncDone = false;
+  let phoneSyncDone = false;
   let silentTimer = null;
 
+  let currentClient = null;
+
   if (silent) {
-    // Однократная тихая проверка: если ПК не на связи за 6 секунд, закрываем сокет и не тратим батарею
+    // Однократная тихая проверка: ждём ответа (ANSWER) от ПК 9 сек; если ПК ответил — не обрываем установку WebRTC/TURN
     silentTimer = setTimeout(() => {
-      if (!connected && syncClient) {
-        syncClient.close();
+      if (!pcAnswered && !connected && currentClient && syncClient === currentClient) {
+        currentClient.close();
         syncClient = null;
         $('mobSyncStatus').textContent = 'ПК не в сети (офлайн-режим)';
       }
-    }, 6000);
+    }, 9000);
   }
 
-  syncClient = connectSyncClient(clean, {
+  const maybeCloseAfterSync = () => {
+    if (pcSyncDone && phoneSyncDone && currentClient && syncClient === currentClient) {
+      const toClose = currentClient;
+      setTimeout(() => {
+        if (syncClient === toClose) {
+          toClose.close();
+          syncClient = null;
+        }
+      }, 400);
+    }
+  };
+
+  currentClient = connectSyncClient(clean, {
     onStatus: (s) => { $('mobSyncStatus').textContent = s; },
+    onAnswer: () => {
+      pcAnswered = true;
+      clearTimeout(silentTimer);
+    },
     onProgress: (_dir, pct) => { $('mobSyncBar').style.width = `${pct}%`; },
     onError: (err) => {
       clearTimeout(silentTimer);
-      if (silent) {
+      const isOfflineErr = err?.code === 'PC_OFFLINE' || (!pcAnswered && err?.code === 'SIGNAL_ERROR');
+      if (syncClient === currentClient) {
+        currentClient.close();
+        syncClient = null;
+      }
+      if (silent && isOfflineErr) {
         $('mobSyncStatus').textContent = 'ПК не в сети (офлайн-режим)';
-        if (syncClient) { syncClient.close(); syncClient = null; }
         return;
       }
       $('mobSyncStatus').textContent = err.message;
-      showToast(err.message, 4000);
+      if (!silent) showToast(err.message, 4500);
     },
     onConnected: async (framed) => {
       connected = true;
@@ -836,6 +861,9 @@ function runSyncWithCode(code, { silent = false } = {}) {
           $('mobSyncStatus').textContent = `Ошибка передачи: ${err.message}`;
           showToast(`Ошибка передачи: ${err.message}`, 4000);
         }
+      } finally {
+        phoneSyncDone = true;
+        maybeCloseAfterSync();
       }
     },
     onMessage: async (msg) => {
@@ -866,16 +894,18 @@ function runSyncWithCode(code, { silent = false } = {}) {
         $('mobSyncStatus').textContent = `Принято книг: ${receivedBooks}${totalExpected ? ` из ${totalExpected}` : ''}`;
         if (totalExpected > 0) $('mobSyncBar').style.width = `${Math.round((receivedBooks / totalExpected) * 100)}%`;
       } else if (msg.type === 'SYNC_DONE') {
+        pcSyncDone = true;
         $('mobSyncBar').style.width = '100%';
         $('mobSyncStatus').textContent = `Синхронизация завершена! Книг получено: ${receivedBooks} ✓`;
         allBooks = await listBooks();
         renderLibrary();
         renderStorageManager();
         showToast(silent ? `Автосинхронизация: обновлено книг ${receivedBooks} ✓` : `Синхронизировано книг: ${receivedBooks} ✓`);
-        if (syncClient) { syncClient.close(); syncClient = null; }
+        maybeCloseAfterSync();
       }
     }
   });
+  syncClient = currentClient;
 }
 
 // --- Инициализация ---

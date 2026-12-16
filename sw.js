@@ -1,5 +1,5 @@
 // sw.js — Офлайн-кэш оболочки LibraryAI PWA
-const CACHE_NAME = 'libraryai-pwa-v1.7';
+const CACHE_NAME = 'libraryai-pwa-v1.8';
 const ASSETS = [
   './',
   './index.html',
